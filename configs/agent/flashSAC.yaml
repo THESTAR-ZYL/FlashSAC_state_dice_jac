@@ -1,0 +1,81 @@
+##################################################################################
+# FlashSAC
+##################################################################################
+
+agent_type: 'flashSAC'
+
+seed: ${seed}
+device_type: 'cuda'
+
+buffer_max_length: 1_000_000
+buffer_min_length: 10_000
+buffer_device_type: 'cuda'
+sample_batch_size: 2048
+
+normalize_reward: true #false
+normalized_G_max: 5.0 #150.0
+
+asymmetric_observation: false
+
+learning_rate_init: 3e-4
+learning_rate_peak: 3e-4
+learning_rate_end: 1.5e-4
+learning_rate_warmup_rate: 1e-6
+learning_rate_warmup_step: ${eval:'int(${agent.learning_rate_warmup_rate} *
+  ${num_interaction_steps} * ${updates_per_interaction_step})'}
+learning_rate_decay_rate: 1.0
+learning_rate_decay_step: ${eval:'int(${agent.learning_rate_decay_rate} *
+  ${num_interaction_steps} * ${updates_per_interaction_step})'}
+
+actor_num_blocks: 2
+actor_hidden_dim: 128
+actor_bc_alpha: 0.0
+actor_noise_zeta_mu: 2.0
+actor_noise_zeta_max: 16
+actor_update_period: 2
+
+critic_num_blocks: 2
+critic_hidden_dim: 256
+critic_num_bins: 101
+critic_min_v: ${eval:'-${agent.normalized_G_max}'}
+critic_max_v: ${eval:'${agent.normalized_G_max}'}
+critic_target_update_tau: 0.01
+
+temp_initial_value: 0.01
+temp_target_sigma: 0.15
+temp_target_entropy: null
+
+gamma: ${gamma}
+n_step: ${n_step}
+
+use_compile: true
+compile_mode: 'auto'     # 'max-autotune' if torch>=2.9.0 else 'reduce-overhead'
+use_amp: true
+fused_critic_forward: true   # false: separate (s,a) and (s',a') critic forwards (lower peak memory)
+fused_actor_forward: true    # false: actor forward on s only (traditional SAC actor update)
+
+load_optimizer: true
+load_reward_normalizer: true
+
+# State density ratio classifier (DICE-style off-policy correction)
+use_state_classifier: True
+# <= 0: auto = env max_episode_steps * num_train_envs; > 0: fixed capacity
+recent_buffer_max_length: 0
+recent_buffer_min_length: 256
+state_classifier_hidden_dim: 256
+state_classifier_learning_rate: 1e-4
+state_classifier_warmup_updates: 0  # unused
+state_classifier_update_period: 1   # train once per interaction step (num_train_envs env steps)
+dice_batch_size: 256
+dice_edit: 'sigmoid_odds'              # softplus | exp | sigmoid_odds
+dice_pos_label: 0.9
+dice_neg_label: 0.1
+dice_min_weight: 0
+dice_max_weight: 1.0
+dice_apply_to_critic: true
+dice_apply_to_actor: true
+
+# Q Jacobian regularization: penalize ||dQ/da||^2 via autograd.grad(create_graph=True)
+q_jac_lambda: 0.001
+q_jac_steps: 200000                      # 0 = no decay; >0 linear decay to 0 over this many critic updates
+q_jac_use_policy_action: false       # false: anchor at buffer a (same as fast_td3); true: anchor at pi(s)
